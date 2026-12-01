@@ -1,0 +1,68 @@
+name: Build VpnPro OpenVPN APK
+
+on:
+  push:
+    branches: [ "feature/openvpn-flutter-engine" ]
+    paths:
+      - "flutter/**"
+      - ".github/workflows/vpnpro-flutter.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate missing Android Gradle scaffolding
+        working-directory: flutter
+        run: |
+          if [ ! -f android/gradlew ]; then
+            mkdir -p /tmp/vpnpro_scaffold
+            flutter create --org com.urraihanx --project-name vpnpro --platforms=android /tmp/vpnpro_scaffold
+            cp -rn /tmp/vpnpro_scaffold/android/* android/ || true
+            cp -f /tmp/vpnpro_scaffold/android/gradlew android/gradlew
+            cp -f /tmp/vpnpro_scaffold/android/gradlew.bat android/gradlew.bat
+            mkdir -p android/gradle/wrapper
+            cp -rf /tmp/vpnpro_scaffold/android/gradle/wrapper/* android/gradle/wrapper/
+            chmod +x android/gradlew
+          fi
+
+      - name: Install dependencies
+        working-directory: flutter
+        run: flutter pub get
+
+      - name: Analyze Dart
+        working-directory: flutter
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests
+        working-directory: flutter
+        run: flutter test
+
+      - name: Build release APK
+        working-directory: flutter
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VpnPro-OpenVPN-APK
+          path: flutter/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
