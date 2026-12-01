@@ -2,24 +2,25 @@
 
 Kotlin + Jetpack Compose Android app for discovering OpenVPN profiles from [UrRaihanX/OneVpnServer](https://github.com/UrRaihanX/OneVpnServer/tree/data).
 
-## Server source analysis
-- The `data` branch publishes `servers_meta.json` and individual `configs/*.ovpn` files.
-- At inspection time, metadata listed 131 servers across 12 countries: 104 TCP and 27 UDP.
-- The app fetches metadata from jsDelivr, removes duplicate IDs, validates required fields, and downloads a selected profile on demand.
+## Current functionality
+- Material 3 Compose UI with Home, Servers and About tabs.
+- Fetches the latest `servers_meta.json` from the repository's `data` branch using GitHub's raw content endpoint (network cache bypass).
+- Validates server IDs, addresses, ports, protocols and profile paths; removes duplicate IDs.
+- Refreshes on app launch and every 15 minutes while the app is running in the foreground.
+- Preserves the selected server when the list refreshes.
+- Persists favorite server IDs across app restarts.
+- Downloads and validates a selected inline-certificate `.ovpn` profile.
+- Exposes the profile to an installed OpenVPN-compatible client using Android's FileProvider.
 
-## Included
-- Material 3 Compose UI with Home, Server and About tabs.
-- Server search, favorites (in-memory for this build), repository refresh and ping metadata.
-- OpenVPN TCP/UDP profile download and basic .ovpn validation.
-- Android FileProvider handoff to an installed OpenVPN-compatible client.
-- GitHub Actions debug APK build artifact.
+## Important limitation: no embedded VPN engine yet
+This build is **not yet a standalone VPN client**. It does not embed OpenVPN 3 or OpenVPN for Android, does not implement its own OpenVPN tunnel, and therefore cannot honestly provide in-app Connect/Disconnect, live tunnel speed, or session duration. The profile action still hands the selected configuration to an installed OpenVPN client.
 
-## Important limitation
-This is currently a **server discovery + OpenVPN profile handoff app**, not a standalone VPN client. It does not embed OpenVPN 3/2 native core, does not implement its own Android `VpnService` tunnel, and does not show fabricated connected status, traffic speed or session duration. When the user opens a profile, the selected installed OpenVPN client owns the VPN permission flow and tunnel. A bundled engine requires a separate native integration and upstream license review; that work is not represented as completed here.
+A true one-tap in-app connection requires integrating an OpenVPN engine and its Android `VpnService` lifecycle, user-consent flow, native networking, connection events, and traffic statistics. Merely creating a `VpnService` class is not enough to establish an OpenVPN tunnel.
 
-The repository's supplied ping values are metadata, not guaranteed live tests. TCP socket probing exists in the data layer; UDP reachability is not inferred from a fake ping.
+## Automatic server discovery
+When a new valid server is added to the `data` branch and included in `servers_meta.json`, it appears on the next app refresh (on launch, manual refresh, or the 15-minute foreground refresh). Background refresh while the app is fully closed is not currently implemented.
 
-## Build locally
+## Build
 Install JDK 17 and Android SDK Platform 35, then run:
 
 ```bash
@@ -28,8 +29,7 @@ gradle --no-daemon assembleDebug
 
 Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Build on GitHub
-Open **Actions → Android APK**. The workflow builds the debug APK and uploads an artifact named `VpnPro-debug`. Download it from the completed workflow run.
+GitHub Actions builds the debug APK on pushes to `main` and uploads an artifact named `VpnPro-debug`.
 
-## Security
-Profiles are fetched over HTTPS and kept in the app cache for handoff. The app does not bundle server credentials or claim that public community VPN servers are trusted. Review server provenance and profile contents before use.
+## Security and trust
+The server list is a directory, not an uptime guarantee. Public community VPN servers may be unavailable or untrusted. Profile contents and server operators should be reviewed before use. The app does not claim a server is online based only on repository ping metadata.
