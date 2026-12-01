@@ -148,9 +148,36 @@ private fun VpnProApp() {
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                val visibleServers = servers.filter {
+                    (query.isBlank() || "${it.country} ${it.city} ${it.ip}".contains(query.trim(), true)) &&
+                        (!showFavorites || it.id in favorites)
+                }
+                if (!loading && visibleServers.isEmpty()) {
+                    Text(
+                        text = when {
+                            servers.isEmpty() && error != null -> "Could not load servers. Tap refresh to try again."
+                            showFavorites && favorites.isEmpty() -> "No favorite servers yet. Tap the heart on a server to save it."
+                            showFavorites -> "No favorite servers match this search."
+                            query.isNotBlank() -> "No servers match “$query”."
+                            else -> "No servers are currently available."
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(servers.filter { (query.isBlank() || "${it.country} ${it.city} ${it.ip}".contains(query, true)) && (!showFavorites || it.id in favorites) }) { s ->
-                        ServerCard(s, s.id in favorites, { favorites = (if (s.id in favorites) favorites - s.id else favorites + s.id).also { favoritePrefs.edit().putStringSet("favorite_server_ids", it).apply() } }, { selected = s; tab = 0 })
+                    items(visibleServers, key = { it.id }) { s ->
+                        ServerCard(
+                            s,
+                            s.id in favorites,
+                            {
+                                val updated = (if (s.id in favorites) favorites - s.id else favorites + s.id).toSet()
+                                favorites = updated
+                                favoritePrefs.edit().putStringSet("favorite_server_ids", updated).apply()
+                            },
+                            { selected = s; tab = 0 }
+                        )
                     }
                 }
             }
