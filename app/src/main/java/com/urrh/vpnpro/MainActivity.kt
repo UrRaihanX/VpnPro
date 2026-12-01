@@ -63,6 +63,7 @@ private fun VpnProApp() {
             loading = true; error = null
             try {
                 val data = withContext(Dispatchers.IO) { repo.fetchServers() }
+                check(data.isNotEmpty()) { "The server repository returned no valid servers. Keeping the previous list." }
                 servers = data
                 val previousId = selected?.id
                 selected = data.firstOrNull { it.id == previousId }
@@ -92,7 +93,10 @@ private fun VpnProApp() {
             try {
                 val profile = withContext(Dispatchers.IO) { repo.downloadProfile(server) }
                 val dir = File(context.cacheDir, "profiles").apply { mkdirs() }
-                val file = File(dir, "${server.id}.ovpn").apply { writeText(profile) }
+                val safeId = server.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                val file = File(dir, "$safeId.ovpn").canonicalFile
+                require(file.parentFile == dir.canonicalFile) { "Invalid profile filename" }
+                file.writeText(profile)
                 val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                 val intent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, "application/x-openvpn-profile")
