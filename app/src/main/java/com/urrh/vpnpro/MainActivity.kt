@@ -24,6 +24,7 @@ import com.urrh.vpnpro.data.Server
 import com.urrh.vpnpro.data.ServerRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -47,7 +48,8 @@ private fun VpnProApp() {
     var query by remember { mutableStateOf("") }
     var busyId by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    var favorites by remember { mutableStateOf(setOf<String>()) }
+    val favoritePrefs = remember { context.getSharedPreferences("vpnpro_preferences", android.content.Context.MODE_PRIVATE) }
+    var favorites by remember { mutableStateOf(favoritePrefs.getStringSet("favorite_server_ids", emptySet())?.toSet() ?: emptySet()) }
     var showFavorites by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
 
@@ -57,12 +59,20 @@ private fun VpnProApp() {
             try {
                 val data = withContext(Dispatchers.IO) { repo.fetchServers() }
                 servers = data
-                if (selected == null) selected = data.minByOrNull { if (it.pingMs < 0) Int.MAX_VALUE else it.pingMs }
+                val previousId = selected?.id
+                selected = data.firstOrNull { it.id == previousId }
+                    ?: data.minByOrNull { if (it.pingMs < 0) Int.MAX_VALUE else it.pingMs }
             } catch (e: Exception) { error = e.message ?: "Could not load servers" }
             finally { loading = false }
         }
     }
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) {
+        refresh()
+        while (true) {
+            delay(15 * 60 * 1000L)
+            refresh()
+        }
+    }
 
     fun importProfile(server: Server) {
         scope.launch {
@@ -104,11 +114,11 @@ private fun VpnProApp() {
                         Text("READY", fontWeight = FontWeight.Bold)
                     }
                 }
-                Text("Choose a server to prepare its OpenVPN profile.", style = MaterialTheme.typography.bodyMedium)
-                selected?.let { ServerCard(it, favorites.contains(it.id), { favorites = if (it.id in favorites) favorites - it.id else favorites + it.id }, { tab = 1 }) }
+                Text("Choose a server. One-tap VPN connection requires the embedded OpenVPN engine.", style = MaterialTheme.typography.bodyMedium)
+                selected?.let { ServerCard(it, favorites.contains(it.id), { favorites = (if (it.id in favorites) favorites - it.id else favorites + it.id).also { favoritePrefs.edit().putStringSet("favorite_server_ids", it).apply() } }, { tab = 1 }) }
                 Button(onClick = { selected?.let(::importProfile) }, enabled = selected != null && busyId == null, modifier = Modifier.fillMaxWidth().height(54.dp)) {
                     if (busyId != null) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Download, null)
-                    Spacer(Modifier.width(8.dp)); Text("Download & Open VPN Profile")
+                    Spacer(Modifier.width(8.dp)); Text("Prepare OpenVPN Profile")
                 }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
                 Text("Connection is completed in an installed OpenVPN client. This app does not claim an active tunnel.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -124,7 +134,7 @@ private fun VpnProApp() {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(servers.filter { (query.isBlank() || "${it.country} ${it.city} ${it.ip}".contains(query, true)) && (!showFavorites || it.id in favorites) }) { s ->
-                        ServerCard(s, s.id in favorites, { favorites = if (s.id in favorites) favorites - s.id else favorites + s.id }, { selected = s; tab = 0 })
+                        ServerCard(s, s.id in favorites, { favorites = (if (s.id in favorites) favorites - s.id else favorites + s.id).also { favoritePrefs.edit().putStringSet("favorite_server_ids", it).apply() } }, { selected = s; tab = 0 })
                     }
                 }
             }
@@ -132,7 +142,7 @@ private fun VpnProApp() {
                 Text("VpnPro", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("OpenVPN TCP/UDP client companion")
                 Text("Server source: UrRaihanX/OneVpnServer, data branch")
-                Text("Server list is refreshed from servers_meta.json. Profiles are fetched on demand.")
+                Text("Server list refreshes on launch and every 15 minutes while this screen is active. New data-branch servers appear after repository metadata is updated.")
                 Text("For a private, in-app VPN tunnel, this build still needs an embedded OpenVPN engine. Until that integration is completed, connection is handed to a compatible installed OpenVPN client.")
                 Text("No server uptime or live bandwidth is fabricated.")
             }
