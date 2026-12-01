@@ -20,6 +20,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.urrh.vpnpro.data.Server
 import com.urrh.vpnpro.data.ServerRepository
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +44,7 @@ private fun VpnProApp() {
     val context = LocalContext.current
     val repo = remember { ServerRepository() }
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     var servers by remember { mutableStateOf<List<Server>>(emptyList()) }
     var selected by remember { mutableStateOf<Server?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -55,6 +59,7 @@ private fun VpnProApp() {
 
     fun refresh() {
         scope.launch {
+            if (loading) return@launch
             loading = true; error = null
             try {
                 val data = withContext(Dispatchers.IO) { repo.fetchServers() }
@@ -65,6 +70,13 @@ private fun VpnProApp() {
             } catch (e: Exception) { error = e.message ?: "Could not load servers" }
             finally { loading = false }
         }
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(Unit) {
         refresh()
