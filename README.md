@@ -16,9 +16,15 @@ VpnPro discovers OpenVPN server profiles from [UrRaihanX/OneVpnServer](https://g
 - Validate profile structure and securely share it with an installed OpenVPN-compatible client through Android FileProvider.
 - No fabricated connected state, server uptime or traffic statistics.
 
+## Connection engine and licensing decision
+
+VpnPro is intended to remain a proprietary/closed-source Android app. The GPLv2 `ics-openvpn` engine and the AGPLv3 option of OpenVPN 3 are not selected. The current evaluation target is OpenVPN 3 Core under its **MPL 2.0** licensing option, isolated behind a native C++/JNI adapter and Kotlin `VpnService` integration. MPL 2.0 permits a larger proprietary work, but MPL-covered source files and any modifications to those files must remain available under MPL 2.0 when distributed. Keep the upstream notices and provide recipients a way to obtain the corresponding MPL source. See [engine licensing and integration notes](docs/ENGINE-LICENSING.md).
+
+This is an engine selection and implementation plan, not a claim that the engine is already integrated or that legal review is complete. Every native dependency must be audited separately before release.
+
 ## Important connection status
 
-This branch is a **Kotlin + Compose server browser and OpenVPN profile handoff app**, not yet a standalone VPN client. The in-app OpenVPN tunnel engine is not integrated. The Connect/Disconnect, Android VPN consent, foreground VPN service, engine state/log stream, live traffic counters and reconnect flow remain to be implemented with a native Android OpenVPN engine.
+This branch is currently a **Kotlin + Compose server browser and OpenVPN profile handoff app**, not yet a standalone VPN client. The OpenVPN 3 native tunnel engine is not integrated. The Connect/Disconnect, Android VPN consent, foreground VPN service, engine state/log stream, live traffic counters and reconnect flow remain to be implemented and tested.
 
 A real VPN connection requires the engine to perform TLS/authentication, negotiate tunnel addresses/routes/DNS, exchange encrypted packets with the gateway and connect that tunnel to Android's `VpnService` TUN interface. Adding a `VpnService` declaration alone would not do this. Until the native engine is integrated and tested on a physical Android device, this app must not claim that it connected.
 
