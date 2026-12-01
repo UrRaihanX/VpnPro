@@ -1,35 +1,43 @@
 # VpnPro
 
-Kotlin + Jetpack Compose Android app for discovering OpenVPN profiles from [UrRaihanX/OneVpnServer](https://github.com/UrRaihanX/OneVpnServer/tree/data).
+**Android app stack:** Kotlin, Jetpack Compose, Material 3.
 
-## Current functionality
-- Material 3 Compose UI with Home, Servers and About tabs.
-- Fetches the latest `servers_meta.json` from the repository's `data` branch using GitHub's raw content endpoint (network cache bypass).
-- Validates server IDs, addresses, ports, protocols and profile paths; removes duplicate IDs.
-- Refreshes on app launch and every 15 minutes while the app is running in the foreground.
-- Preserves the selected server when the list refreshes.
-- Persists favorite server IDs across app restarts.
-- Downloads and validates a selected inline-certificate `.ovpn` profile.
-- Exposes the profile to an installed OpenVPN-compatible client using Android's FileProvider.
+VpnPro discovers OpenVPN server profiles from [UrRaihanX/OneVpnServer](https://github.com/UrRaihanX/OneVpnServer/tree/data). The OneVpn repository is used as a product and feature reference; this implementation is Kotlin-native and does not embed the Flutter app.
 
-## Important limitation: no embedded VPN engine yet
-This build is **not yet a standalone VPN client**. It does not embed OpenVPN 3 or OpenVPN for Android, does not implement its own OpenVPN tunnel, and therefore cannot honestly provide in-app Connect/Disconnect, live tunnel speed, or session duration. The profile action still hands the selected configuration to an installed OpenVPN client.
+## Implemented in this Kotlin app
 
-A true one-tap in-app connection requires integrating an OpenVPN engine and its Android `VpnService` lifecycle, user-consent flow, native networking, connection events, and traffic statistics. Merely creating a `VpnService` class is not enough to establish an OpenVPN tunnel.
+- Material 3 dark interface with Home, Servers and About tabs.
+- Live server metadata fetch from the `data` branch of OneVpnServer.
+- Validation of server IDs, ports, TCP/UDP protocols and profile paths; duplicate IDs are removed.
+- Refresh on app resume, manual refresh and every 15 minutes while the app is running.
+- Search by country, city or IP.
+- Favorite servers saved locally.
+- Select a server and download its `.ovpn` profile.
+- Validate profile structure and securely share it with an installed OpenVPN-compatible client through Android FileProvider.
+- No fabricated connected state, server uptime or traffic statistics.
 
-## Automatic server discovery
-When a new valid server is added to the `data` branch and included in `servers_meta.json`, it appears on the next app refresh (on launch, manual refresh, or the 15-minute foreground refresh). Background refresh while the app is fully closed is not currently implemented.
+## Important connection status
+
+This branch is a **Kotlin + Compose server browser and OpenVPN profile handoff app**, not yet a standalone VPN client. The in-app OpenVPN tunnel engine is not integrated. The Connect/Disconnect, Android VPN consent, foreground VPN service, engine state/log stream, live traffic counters and reconnect flow remain to be implemented with a native Android OpenVPN engine.
+
+A real VPN connection requires the engine to perform TLS/authentication, negotiate tunnel addresses/routes/DNS, exchange encrypted packets with the gateway and connect that tunnel to Android's `VpnService` TUN interface. Adding a `VpnService` declaration alone would not do this. Until the native engine is integrated and tested on a physical Android device, this app must not claim that it connected.
+
+## Server updates
+
+New servers appear after a valid `.ovpn` file and matching entry are added to `servers_meta.json` on the OneVpnServer `data` branch. The app fetches the metadata again on resume, manual refresh or its 15-minute foreground refresh. It does not perform scheduled background refresh after the app is closed.
 
 ## Build
-Install JDK 17 and Android SDK Platform 35, then run:
+
+Requires JDK 17, Android SDK Platform 35 and Gradle 8.9.
 
 ```bash
 gradle --no-daemon assembleDebug
 ```
 
-Output: `app/build/outputs/apk/debug/app-debug.apk`.
+APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions builds the debug APK on pushes to `main` and uploads an artifact named `VpnPro-debug`.
+GitHub Actions runs the Kotlin Android build and uploads an artifact named `VpnPro-Kotlin-debug`.
 
-## Security and trust
-The server list is a directory, not an uptime guarantee. Public community VPN servers may be unavailable or untrusted. Profile contents and server operators should be reviewed before use. The app does not claim a server is online based only on repository ping metadata.
+## Trust and privacy
+
+The repository is a directory of community server profiles, not an uptime or trust guarantee. Public VPN operators can observe traffic that is not otherwise end-to-end encrypted. Review the server operator and profile before connecting.
