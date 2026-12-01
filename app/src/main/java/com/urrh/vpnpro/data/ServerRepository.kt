@@ -58,7 +58,7 @@ class ServerRepository {
                     !server.configPath.startsWith("/") &&
                     server.configPath.endsWith(".ovpn", ignoreCase = true)
 
-                if (server.id.isNotBlank() &&
+                if (server.id.matches(Regex("[A-Za-z0-9_-]{1,120}")) &&
                     server.ip.isNotBlank() &&
                     server.port in 1..65535 &&
                     server.protocol in setOf("tcp", "udp") &&
