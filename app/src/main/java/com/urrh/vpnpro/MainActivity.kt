@@ -127,10 +127,10 @@ private fun VpnProApp() {
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(190.dp)) {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.Shield, null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text("READY", fontWeight = FontWeight.Bold)
+                        Text("NOT CONNECTED", fontWeight = FontWeight.Bold)
                     }
                 }
-                Text("Choose a server. One-tap VPN connection requires the embedded OpenVPN engine.", style = MaterialTheme.typography.bodyMedium)
+                Text("No VPN tunnel is active. Choose a server and prepare its profile for a compatible OpenVPN client.", style = MaterialTheme.typography.bodyMedium)
                 selected?.let { ServerCard(it, favorites.contains(it.id), { favorites = (if (it.id in favorites) favorites - it.id else favorites + it.id).also { favoritePrefs.edit().putStringSet("favorite_server_ids", it).apply() } }, { tab = 1 }) }
                 Button(onClick = { selected?.let(::importProfile) }, enabled = selected != null && busyId == null, modifier = Modifier.fillMaxWidth().height(54.dp)) {
                     if (busyId != null) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Download, null)
